@@ -1752,7 +1752,8 @@
           var lbl = document.createElement('div');
           lbl.style.fontWeight = '600';
           lbl.style.marginBottom = '6px';
-          lbl.textContent = q.mau + ' (' + q.kieu + ' · ' + q.so_lan + ' lần)';
+          lbl.textContent = q.mau + ' (' + q.kieu + ' · ' + q.so_lan + ' lần)'
+            + (q.loai && q.loai !== 'chi' ? (' · ' + q.loai) : '') + (q.tai_khoan ? (' → ' + q.tai_khoan) : '');
           wrap.appendChild(lbl);
 
           var row = document.createElement('div');
