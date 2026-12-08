@@ -383,8 +383,13 @@
   <div id="ghi-nhanh" class="sheet-nen hidden" onclick="if (event.target === this) dongGhiNhanh()">
     <div class="sheet">
       <div class="item-head" style="align-items:center;margin-bottom:8px">
-        <h2 style="margin:0">Ghi chi tiền mặt</h2>
+        <h2 id="gn-tieu-de" style="margin:0">Ghi chi tiền mặt</h2>
         <button type="button" class="icon-btn" aria-label="Đóng" onclick="dongGhiNhanh()" style="font-size:26px">✕</button>
+      </div>
+      <div id="gn-che-do-wrap" class="chips" style="margin-bottom:10px;">
+        <button type="button" id="gn-cd-thuong" class="chip nho chon" onclick="chonCheDoGN('thuong')">Chi thường</button>
+        <button type="button" id="gn-cd-an" class="chip nho" onclick="chonCheDoGN('annam_an')">Ăn Annam, chưa trả</button>
+        <button type="button" id="gn-cd-tra" class="chip nho" onclick="chonCheDoGN('annam_tra')">Trả nợ Annam</button>
       </div>
       <div id="gn-hien" class="tien-hien">0đ</div>
       <input id="gn-tien" type="number" inputmode="numeric" placeholder="Số tiền, vd 25000" oninput="capNhatTienHien()">
@@ -395,11 +400,18 @@
         <button type="button" style="flex:1" onclick="themTien('000')">000</button>
         <button type="button" style="flex:1;color:var(--sub)" onclick="document.getElementById('gn-tien').value='';capNhatTienHien()">Xóa</button>
       </div>
+      <div id="gn-vi-wrap" class="form-row">
+        <select id="gn-vi">
+          <option value="tien_mat">Ví: Tiền mặt</option>
+          <option value="liobank">Ví: Liobank (QR)</option>
+          <option value="mbbank">Ví: MBBank</option>
+        </select>
+      </div>
       <input id="gn-muc" type="hidden">
       <div id="gn-chips" class="chips"></div>
       <div class="form-row"><input id="gn-ghi-chu" type="text" placeholder="Ghi chú (không bắt buộc)"></div>
       <button id="gn-luu" type="button" class="primary full-btn" onclick="luuGhiNhanh()">Lưu</button>
-      <div class="sub-line" style="margin:0">Chi bằng thẻ Liobank thì không cần ghi ở đây, sổ tự bắt.</div>
+      <div id="gn-goi-y" class="sub-line" style="margin:0">Chi bằng thẻ Liobank thì không cần ghi ở đây, sổ tự bắt.</div>
     </div>
   </div>
 
@@ -852,6 +864,7 @@
             var b = document.createElement('span');
             if (v.tiet_kiem) d.style.opacity = '.75';
             if (v.so_du < 0) { b.className = 'no'; b.textContent = 'nợ ' + tien(-v.so_du); }
+            else if (v.tin_dung && v.so_du > 0) { b.className = 'amt-in'; b.textContent = 'trả dư ' + tien(v.so_du); }
             else b.textContent = tien(v.so_du);
             d.appendChild(a); d.appendChild(b); hopVi.appendChild(d);
           });
@@ -1019,9 +1032,10 @@
       if (laChuaRoNH && k.muc_goi_y) trangThaiEl.textContent = 'Đã gợi ý · chờ ảnh';
       card.appendChild(trangThaiEl);
 
-      var mucChon = k.muc_goi_y || '';
+      var loaiBanDau = k.loai === 'dieu_chinh' ? (k.so_tien < 0 ? 'chi' : 'thu') : k.loai;
+      var mucChon = loaiBanDau === 'chi' ? (k.muc_goi_y || '') : '';
       var chipWrap = document.createElement('div');
-      chipWrap.className = 'chips' + (k.loai !== 'chi' ? ' hidden' : '');
+      chipWrap.className = 'chips' + (loaiBanDau !== 'chi' ? ' hidden' : '');
       var nutChips = [];
       dsMuc.forEach(function (m) {
         var c = document.createElement('button');
@@ -1037,10 +1051,6 @@
         nutChips.push({ id: m.id, el: c });
         chipWrap.appendChild(c);
       });
-      if (k.loai !== 'chi') {
-        mucChon = '';
-        nutChips.forEach(function (it) { it.el.classList.remove('chon'); });
-      }
       card.appendChild(chipWrap);
 
       var row = document.createElement('div');
@@ -1057,7 +1067,7 @@
         var o = document.createElement('option');
         o.value = cap[0];
         o.textContent = cap[1];
-        if (k.loai === cap[0]) o.selected = true;
+        if (loaiBanDau === cap[0]) o.selected = true;
         selLoai.appendChild(o);
       });
 
@@ -1362,9 +1372,12 @@
       ten.textContent = k.ten || k.ghi_chu || k.loai;
       trai.appendChild(ten);
 
-      var tenVi = { liobank: 'Liobank', tien_mat: 'Tiền mặt', zalopay_sdsl: 'ZaloPay', vietcombank: 'VCB', mbbank: 'MB', acb: 'ACB', liobank_ong_heo: 'Ống Heo' }[k.tai_khoan] || k.tai_khoan || '';
+      var tenViMap = { liobank: 'Liobank', tien_mat: 'Tiền mặt', zalopay_sdsl: 'ZaloPay', vietcombank: 'VCB', mbbank: 'MB', acb: 'ACB', liobank_ong_heo: 'Ống Heo', no_annam: 'Nợ Annam' };
+      var tenVi = tenViMap[k.tai_khoan] || k.tai_khoan || '';
       var hangPill = document.createElement('div');
-      var nhanMucTxt = k.loai === 'tach' ? 'đã tách' : (k.ten_muc || (k.loai === 'chuyen_noi_bo' ? 'chuyển nội bộ' : (k.loai === 'thu' ? 'tiền vào' : '')));
+      var nhanMucTxt = k.loai === 'tach' ? 'đã tách'
+        : (k.ten_muc || (k.loai === 'chuyen_noi_bo' ? (k.tai_khoan_dich ? 'chuyển → ' + (tenViMap[k.tai_khoan_dich] || k.tai_khoan_dich) : 'chuyển nội bộ')
+        : (k.loai === 'thu' ? 'tiền vào' : (k.loai === 'dieu_chinh' ? 'điều chỉnh' : ''))));
       if (nhanMucTxt) { var p1 = document.createElement('span'); p1.className = 'pill'; p1.textContent = nhanMucTxt; hangPill.appendChild(p1); }
       if (k.nguon === 'tach') { var pt = document.createElement('span'); pt.className = 'pill'; pt.textContent = 'phần tách'; hangPill.appendChild(pt); }
       if (tenVi) { var p2 = document.createElement('span'); p2.className = 'pill vi-' + k.tai_khoan; p2.textContent = tenVi; hangPill.appendChild(p2); }
@@ -1402,6 +1415,7 @@
         selMuc.appendChild(o);
       });
 
+      var loaiSo = k.loai === 'dieu_chinh' ? (k.so_tien < 0 ? 'chi' : 'thu') : k.loai;
       var selLoai = document.createElement('select');
       [
         ['chi', 'Chi'],
@@ -1413,7 +1427,7 @@
         var o = document.createElement('option');
         o.value = cap[0];
         o.textContent = cap[1];
-        if (k.loai === cap[0]) o.selected = true;
+        if (loaiSo === cap[0]) o.selected = true;
         selLoai.appendChild(o);
       });
       if (k.nguon === 'tach') selLoai.disabled = true;
@@ -2226,6 +2240,39 @@
       });
     }
 
+    var GN_CHE_DO = 'thuong';
+    function chonCheDoGN(cd) {
+      GN_CHE_DO = cd;
+      document.getElementById('gn-cd-thuong').classList.toggle('chon', cd === 'thuong');
+      document.getElementById('gn-cd-an').classList.toggle('chon', cd === 'annam_an');
+      document.getElementById('gn-cd-tra').classList.toggle('chon', cd === 'annam_tra');
+      var viSel = document.getElementById('gn-vi');
+      var optMB = viSel.querySelector('option[value="mbbank"]');
+      if (optMB) optMB.hidden = (cd === 'thuong');
+      if (cd === 'thuong' && viSel.value === 'mbbank') viSel.value = 'tien_mat';
+      document.getElementById('gn-vi-wrap').classList.toggle('hidden', cd === 'annam_an');
+      document.getElementById('gn-chips').classList.toggle('hidden', cd !== 'thuong');
+      var td = document.getElementById('gn-tieu-de');
+      var gy = document.getElementById('gn-goi-y');
+      var oTien = document.getElementById('gn-tien');
+      if (cd === 'annam_an') {
+        td.textContent = 'Ăn Annam, chưa trả';
+        gy.textContent = 'Ghi vào ví Nợ Annam, trừ ngân sách ăn hôm nay ngay (không trừ ví tiền).';
+        oTien.value = String(TIEN_AN_NGAY || 35000);
+        capNhatTienHien();
+      } else if (cd === 'annam_tra') {
+        td.textContent = 'Trả nợ Annam';
+        var noHien = VI_SO_DU_CACHE.no_annam < 0 ? -VI_SO_DU_CACHE.no_annam : 0;
+        gy.textContent = noHien ? ('Đang nợ Annam ' + tien(noHien) + '. Ghi chuyển nội bộ sang Nợ Annam.') : 'Ghi chuyển nội bộ từ ví đã chọn sang Nợ Annam.';
+        oTien.value = noHien ? String(noHien) : '';
+        capNhatTienHien();
+      } else {
+        td.textContent = 'Ghi chi nhanh';
+        gy.textContent = 'Chi bằng Apple Pay thì không cần ghi ở đây, sổ tự bắt.';
+        oTien.value = '';
+        capNhatTienHien();
+      }
+    }
     function moGhiNhanh() {
       if (!DS_MUC_CACHE.length) {
         var cachePL = docCache('cho_phan_loai');
@@ -2255,8 +2302,8 @@
         hopChip.appendChild(c);
       });
       MA_KHOAN_GN = 'web_' + Date.now();
-      document.getElementById('gn-tien').value = '';
-      capNhatTienHien();
+      document.getElementById('gn-vi').value = 'tien_mat';
+      chonCheDoGN('thuong');
       document.getElementById('gn-ghi-chu').value = '';
       moSheet('ghi-nhanh');
       document.getElementById('gn-tien').focus();
@@ -2274,13 +2321,24 @@
       var btn = document.getElementById('gn-luu');
       var tienNhap = document.getElementById('gn-tien').value;
       if (!(Number(tienNhap) > 0)) { hienLoi('Nhập số tiền lớn hơn 0'); return; }
-      btn.disabled = true;
-      goiApi({
+      var payload = {
         lenh: 'ghi', nguon: 'tay', so_tien: tienNhap,
-        muc: document.getElementById('gn-muc').value,
         cua_hang: document.getElementById('gn-ghi-chu').value,
         ma_khoan: MA_KHOAN_GN || ('web_' + Date.now())
-      }, function (res) {
+      };
+      if (GN_CHE_DO === 'annam_an') {
+        payload.tai_khoan = 'no_annam';
+        payload.muc = 'an_uong';
+      } else if (GN_CHE_DO === 'annam_tra') {
+        payload.loai = 'chuyen_noi_bo';
+        payload.tai_khoan = document.getElementById('gn-vi').value;
+        payload.tai_khoan_dich = 'no_annam';
+      } else {
+        payload.tai_khoan = document.getElementById('gn-vi').value;
+        payload.muc = document.getElementById('gn-muc').value;
+      }
+      btn.disabled = true;
+      goiApi(payload, function (res) {
         btn.disabled = false;
         dongGhiNhanh();
         hienThongBaoNgan(res.thong_bao || 'Đã ghi');
