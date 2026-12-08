@@ -49,6 +49,8 @@
     button.primary { background: var(--accent); color: var(--accent-ink); border: none; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .icon-btn { width: 44px; padding: 0; display: grid; place-items: center; border: none; background: transparent; color: var(--sub); }
+    #trang-thai-so { font-size: 13px; color: var(--sub); text-align: center; margin: -4px 0 8px; }
+    #trang-thai-so.loi { color: #f0a35e; cursor: pointer; }
     #loi-banner, #thong-bao-ngan { display: none; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-weight: 500; }
     #loi-banner { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 50; margin: 0;
       background: var(--over); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.28); align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -216,6 +218,7 @@
     </div>
   </header>
 
+  <div id="trang-thai-so" class="hidden" role="status" onclick="lamMoiSo()"></div>
   <div id="loi-banner" role="alert"></div>
   <div id="thong-bao-ngan" role="status"></div>
   <div id="toast-ghi-mon" class="hidden" role="status"><span>Ghi món cho bữa này?</span><a id="link-ghi-mon" href="https://yvah4723.github.io/an-tap/">Ghi món luôn →</a></div>
@@ -625,7 +628,32 @@
     var URL_API = 'https://script.google.com/macros/s/AKfycbynzKQPWSVG09GHnTSz-LtH86RhG3buv_OPzBfX7YdoGjEkFuUvnKJt4gYoiVHIssGpMw/exec';
     var CHI_DOC = ['tom_tat', 'ngan_sach', 'cho_phan_loai', 'so_giao_dich', 'bao_cao', 'cong_no', 'quy_tac', 'cai_dat'];
     function docCache(k) { try { return JSON.parse(localStorage.getItem('cache_' + k) || 'null'); } catch (e) { return null; } }
-    function ghiCache(k, v) { try { localStorage.setItem('cache_' + k, JSON.stringify(v)); } catch (e) {} }
+    function ghiCache(k, v) { try { localStorage.setItem('cache_' + k, JSON.stringify(v)); localStorage.setItem('cache_t:' + k, String(Date.now())); } catch (e) {} }
+    function luocCache(k) { try { return Number(localStorage.getItem('cache_t:' + k)) || 0; } catch (e) { return 0; } }
+
+    // Màn hình đang hiện số lưu trên máy: báo "đang cập nhật", nếu máy chủ lỗi thì báo số đó là của lúc nào.
+    var CHO_SO_MOI = {}, SO_CU_LOI = {};
+    function gioPhut(t) {
+      var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      var hom = new Date().toDateString() === d.toDateString();
+      return p(d.getHours()) + ':' + p(d.getMinutes()) + (hom ? '' : ' ' + p(d.getDate()) + '/' + p(d.getMonth() + 1));
+    }
+    function capNhatTrangThaiSo() {
+      var el = document.getElementById('trang-thai-so'); if (!el) return;
+      var loi = Object.keys(SO_CU_LOI), cho = Object.keys(CHO_SO_MOI);
+      if (loi.length) {
+        var ts = loi.map(function (k) { return SO_CU_LOI[k]; }).filter(Boolean);
+        el.textContent = '⚠ Đang hiện số ' + (ts.length ? 'lúc ' + gioPhut(Math.min.apply(null, ts)) : 'cũ') + ', chưa cập nhật được · chạm để thử lại';
+        el.className = 'loi';
+      } else if (cho.length) { el.textContent = 'Đang cập nhật số mới…'; el.className = ''; }
+      else el.className = 'hidden';
+    }
+    function xongSoMoi(k) { delete CHO_SO_MOI[k]; delete SO_CU_LOI[k]; capNhatTrangThaiSo(); }
+    function loiSoMoi(k) {
+      if (Object.prototype.hasOwnProperty.call(CHO_SO_MOI, k)) { SO_CU_LOI[k] = CHO_SO_MOI[k]; delete CHO_SO_MOI[k]; }
+      capNhatTrangThaiSo();
+    }
+    function lamMoiSo() { SO_CU_LOI = {}; CHO_SO_MOI = {}; capNhatTrangThaiSo(); taiTabHienTai(); }
     function xoaCacheDoc() {
       try {
         Object.keys(localStorage).forEach(function (k) {
@@ -646,6 +674,7 @@
         if (cu) {
           cuStr = JSON.stringify(cu);
           payload._cuStr = cuStr;
+          CHO_SO_MOI[khoaCache] = luocCache(khoaCache); capNhatTrangThaiSo();
           cb(cu, true);
         }
       }
@@ -657,11 +686,13 @@
         .then(function (kq) {
           doiDangTai(-1);
           if (!kq || !kq.ok) {
+            if (laDoc) loiSoMoi(khoaCache);
             hienLoi((kq && (kq.thong_bao || kq.loi)) || 'Lỗi không xác định');
             if (loiCb) loiCb();
             return;
           }
           if (laDoc) {
+            xongSoMoi(khoaCache);
             var moiStr = JSON.stringify(kq);
             ghiCache(khoaCache, kq);
             if (cuStr && moiStr === cuStr) return;
@@ -677,6 +708,7 @@
             setTimeout(function () { goiApi(payload, cb, loiCb); }, 1500);
             return;
           }
+          if (laDoc) loiSoMoi(khoaCache);
           hienLoi('Lỗi kết nối: ' + ((err && err.message) || err));
           if (loiCb) loiCb();
         });
