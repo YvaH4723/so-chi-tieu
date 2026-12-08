@@ -53,6 +53,10 @@
     #loi-banner { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 50; margin: 0;
       background: var(--over); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.28); align-items: flex-start; justify-content: space-between; gap: 10px; }
     #loi-banner button { min-height: 28px; padding: 0 8px; border: none; background: rgba(255,255,255,.2); color: #fff; border-radius: 8px; flex-shrink: 0; }
+    #toast-ghi-mon { position: fixed; left: 16px; right: 16px; bottom: calc(140px + env(safe-area-inset-bottom)); z-index: 46; display: flex;
+      justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 14px; background: #D95D24; color: #fff; font-weight: 600; }
+    #toast-ghi-mon.hidden { display: none; }
+    #toast-ghi-mon a { color: #D95D24; background: #fff; border-radius: 999px; padding: 8px 14px; text-decoration: none; white-space: nowrap; min-height: 36px; display: inline-flex; align-items: center; }
     #thong-bao-ngan { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 45;
       background: var(--ink); color: var(--bg); margin: 0; }
     .header-actions { display: flex; align-items: center; gap: 6px; }
@@ -214,6 +218,7 @@
 
   <div id="loi-banner" role="alert"></div>
   <div id="thong-bao-ngan" role="status"></div>
+  <div id="toast-ghi-mon" class="hidden" role="status"><span>Ghi món cho bữa này?</span><a id="link-ghi-mon" href="https://yvah4723.github.io/an-tap/">Ghi món luôn →</a></div>
 
   <div id="khung-khoa" class="card hidden">
     <div class="card-label">Nhập khóa API</div>
@@ -570,6 +575,23 @@
       el.style.display = 'block';
       clearTimeout(hienThongBaoNgan.t);
       hienThongBaoNgan.t = setTimeout(function () { el.style.display = 'none'; }, 2500);
+    }
+
+    // Sau khi ghi khoản ăn: nút sang app Ăn & Tập ghi món, kèm id khoản để gắn sẵn.
+    // Khóa đi theo #k= (phần sau # không gửi lên máy chủ) vì iPhone mở link từ app Sổ bằng Safari, bộ nhớ riêng.
+    var URL_AN_TAP = 'https://yvah4723.github.io/an-tap/';
+    var MUC_GHI_MON = ['an_uong', 'nguoi_yeu'];
+    function linkGhiMon(id) {
+      return URL_AN_TAP + '?from=so&gd_id=' + encodeURIComponent(id) + (KHOA_API ? '#k=' + KHOA_API : '');
+    }
+    function hienNutGhiMon(res) {
+      if (!res || !res.id || res.loai !== 'chi' || MUC_GHI_MON.indexOf(res.muc) < 0) return false;
+      var el = document.getElementById('toast-ghi-mon');
+      document.getElementById('link-ghi-mon').href = linkGhiMon(res.id);
+      el.classList.remove('hidden');
+      clearTimeout(hienNutGhiMon.t);
+      hienNutGhiMon.t = setTimeout(function () { el.classList.add('hidden'); }, 6000);
+      return true;
     }
 
     function hienKhungKhoa() {
@@ -2359,6 +2381,7 @@
         btn.disabled = false;
         dongGhiNhanh();
         hienThongBaoNgan(res.thong_bao || 'Đã ghi');
+        hienNutGhiMon(res);
         taiTabHienTai();
       }, function () { btn.disabled = false; });
     }
