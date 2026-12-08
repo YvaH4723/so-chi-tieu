@@ -2241,15 +2241,21 @@
     }
 
     var GN_CHE_DO = 'thuong';
+    var OPT_MB = null;
     function chonCheDoGN(cd) {
       GN_CHE_DO = cd;
       document.getElementById('gn-cd-thuong').classList.toggle('chon', cd === 'thuong');
       document.getElementById('gn-cd-an').classList.toggle('chon', cd === 'annam_an');
       document.getElementById('gn-cd-tra').classList.toggle('chon', cd === 'annam_tra');
       var viSel = document.getElementById('gn-vi');
-      var optMB = viSel.querySelector('option[value="mbbank"]');
-      if (optMB) optMB.hidden = (cd === 'thuong');
-      if (cd === 'thuong' && viSel.value === 'mbbank') viSel.value = 'tien_mat';
+      // iOS Safari bỏ qua option.hidden: phải gỡ hẳn option MBBank khỏi danh sách.
+      if (!OPT_MB) OPT_MB = viSel.querySelector('option[value="mbbank"]');
+      if (cd === 'thuong') {
+        if (viSel.value === 'mbbank') viSel.value = 'tien_mat';
+        if (OPT_MB && OPT_MB.parentNode) OPT_MB.parentNode.removeChild(OPT_MB);
+      } else if (OPT_MB && !OPT_MB.parentNode) {
+        viSel.appendChild(OPT_MB);
+      }
       document.getElementById('gn-vi-wrap').classList.toggle('hidden', cd === 'annam_an');
       document.getElementById('gn-chips').classList.toggle('hidden', cd !== 'thuong');
       var td = document.getElementById('gn-tieu-de');
@@ -2262,10 +2268,20 @@
         capNhatTienHien();
       } else if (cd === 'annam_tra') {
         td.textContent = 'Trả nợ Annam';
-        var noHien = VI_SO_DU_CACHE.no_annam < 0 ? -VI_SO_DU_CACHE.no_annam : 0;
-        gy.textContent = noHien ? ('Đang nợ Annam ' + tien(noHien) + '. Ghi chuyển nội bộ sang Nợ Annam.') : 'Ghi chuyển nội bộ từ ví đã chọn sang Nợ Annam.';
-        oTien.value = noHien ? String(noHien) : '';
-        capNhatTienHien();
+        var dienNo = function () {
+          var noHien = VI_SO_DU_CACHE.no_annam < 0 ? -VI_SO_DU_CACHE.no_annam : 0;
+          gy.textContent = noHien ? ('Đang nợ Annam ' + tien(noHien) + '. Ghi chuyển nội bộ sang Nợ Annam.') : 'Ghi chuyển nội bộ từ ví đã chọn sang Nợ Annam.';
+          oTien.value = noHien ? String(noHien) : '';
+          capNhatTienHien();
+          return oTien.value;
+        };
+        var daDien = dienNo();
+        // Số nợ trong bộ nhớ có thể cũ: hỏi lại máy chủ, chỉ điền đè nếu người dùng chưa sửa ô tiền.
+        goiApi({ lenh: 'tom_tat' }, function (kq) {
+          if (GN_CHE_DO !== 'annam_tra' || oTien.value !== daDien || !kq || !kq.tien_con || !kq.tien_con.vi) return;
+          kq.tien_con.vi.forEach(function (v) { VI_SO_DU_CACHE[v.id] = v.so_du; });
+          daDien = dienNo();
+        });
       } else {
         td.textContent = 'Ghi chi nhanh';
         gy.textContent = 'Chi bằng Apple Pay thì không cần ghi ở đây, sổ tự bắt.';
