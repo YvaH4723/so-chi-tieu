@@ -238,7 +238,15 @@
     .chat-cai-dat .chat-giu select { flex: 0 1 auto; min-width: 0; max-width: 68%; }
     .chat-cai-dat > :last-child { margin-bottom: 0; }
     .chat-log:empty { display: none; }
-  </style>
+  
+/* Đang chờ máy chủ: vạch chạy trên cùng + nút vừa bấm mờ đi */
+body.dang-tai::before { content: ""; position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 3px; z-index: 9999;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  animation: vach-tai 1.1s linear infinite; }
+@keyframes vach-tai { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+button.dang-gui { opacity: .55; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { body.dang-tai::before { animation: none; background: var(--accent); opacity: .6; } }
+</style>
 </head>
 <body>
   <header>
@@ -661,6 +669,7 @@
     function doiDangTai(d) {
       DANG_TAI = Math.max(0, DANG_TAI + d);
       document.getElementById('nut-lam-moi').classList.toggle('quay', DANG_TAI > 0);
+      if (document.body) document.body.classList.toggle('dang-tai', DANG_TAI > 0);
     }
 
     var URL_API = 'https://script.google.com/macros/s/AKfycbynzKQPWSVG09GHnTSz-LtH86RhG3buv_OPzBfX7YdoGjEkFuUvnKJt4gYoiVHIssGpMw/exec';
@@ -701,11 +710,20 @@
     }
 
     // Lệnh chỉ đọc: hiện ngay bản lưu lần trước (nếu có), rồi gọi máy chủ và chỉ vẽ lại khi số thật sự khác cache.
+    // Nút vừa bấm của lệnh ghi: mờ đi + không bấm lại được tới khi máy chủ trả lời.
+    function khoaNutDangBam() {
+      var n = document.activeElement;
+      if (!n || n.tagName !== 'BUTTON') return function () {};
+      n.classList.add('dang-gui'); n.disabled = true; n.setAttribute('aria-busy', 'true');
+      return function () { n.classList.remove('dang-gui'); n.disabled = false; n.removeAttribute('aria-busy'); };
+    }
+
     function goiApi(payload, cb, loiCb) {
       if (!KHOA_API) { hienKhungKhoa(); if (loiCb) loiCb(); return; }
       var gui = {}; Object.keys(payload).forEach(function (k) { if (k !== '_thuLai' && k !== '_cuStr') gui[k] = payload[k]; });
       var khoaCache = gui.lenh + (Object.keys(gui).length > 1 ? JSON.stringify(gui) : '');
       var laDoc = CHI_DOC.indexOf(gui.lenh) >= 0;
+      var moKhoaNut = laDoc ? function () {} : khoaNutDangBam();
       var cuStr = payload._cuStr || '';
       if (laDoc && !payload._thuLai) {
         var cu = docCache(khoaCache);
@@ -722,7 +740,7 @@
       fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(gui) })
         .then(function (r) { return r.json(); })
         .then(function (kq) {
-          doiDangTai(-1);
+          doiDangTai(-1); moKhoaNut();
           if (!kq || !kq.ok) {
             if (laDoc) loiSoMoi(khoaCache);
             hienLoi((kq && (kq.thong_bao || kq.loi)) || 'Lỗi không xác định');
@@ -740,7 +758,7 @@
           cb(kq, false);
         })
         .catch(function (err) {
-          doiDangTai(-1);
+          doiDangTai(-1); moKhoaNut();
           if (laDoc && !payload._thuLai) {
             payload._thuLai = true;
             setTimeout(function () { goiApi(payload, cb, loiCb); }, 1500);
