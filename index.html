@@ -204,6 +204,40 @@
     .bong img { max-width: 72px; max-height: 72px; border-radius: 8px; margin: 0 4px 4px 0; vertical-align: top; }
     .hidden { display: none !important; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+    /* Đồng bộ giao diện 12/2026 (giống an-tap): bóng thẻ nhẹ, tab có viên sáng, nút phụ dạng tông */
+    :root { --bong: 0 1px 2px rgba(22,48,42,.05), 0 6px 16px rgba(22,48,42,.06); }
+    @media (prefers-color-scheme: dark) { :root { --bong: none; } }
+    h1 { font-size: 18px; font-weight: 800; }
+    .card, details.card, .kpi, .ngay-khoi, #ds-ngan-sach { box-shadow: var(--bong); }
+    .hero { box-shadow: var(--bong); }
+    .quick-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none;
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+    .quick-btn svg { width: 18px; height: 18px; }
+    .canh-bao div { font-size: 14px; padding: 9px 12px; }
+    #tq-canh-bao:not(:empty) { margin-bottom: 4px; }
+    .tab-btn svg { width: 56px; height: 30px; padding: 3px 16px; border-radius: 999px; transition: background .2s; }
+    .tab-btn.active svg { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .cham { top: 2px; left: calc(50% + 10px); }
+    #toast-ghi-mon a { color: #A8431A; }
+    label.primary { background: var(--accent); color: var(--accent-ink); border: none; }
+    .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: -8px auto 12px; }
+    .sheet input::placeholder { font-size: 15px; font-weight: 500; }
+    #ds-quy-tac button, #ds-cong-no button, #ds-cai-dat button, #ds-dinh-ky button {
+      border: none; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); min-width: 64px; }
+    #ds-quy-tac button.hidden { display: none; }
+    .dong-cai-dat { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .dong-cai-dat:last-child { border-bottom: none; }
+    .dong-cai-dat .ten { font-weight: 600; word-break: break-word; }
+    .dong-cai-dat .phu { color: var(--sub); font-size: 13px; font-weight: 500; margin-top: 1px; }
+    .dong-cai-dat .form-row { margin: 8px 0 0; }
+    .form-row.boc { flex-wrap: wrap; }
+    .form-row.boc > select { flex-basis: 100%; }
+    .chat-cai-dat .chat-giu { margin-top: 0; white-space: nowrap; }
+    .chat-cai-dat .chat-giu + .sub-line { margin: 6px 0 14px; font-size: 13px; }
+    .chat-cai-dat .chat-giu select { flex: 0 1 auto; min-width: 0; max-width: 68%; }
+    .chat-cai-dat > :last-child { margin-bottom: 0; }
+    .chat-log:empty { display: none; }
   </style>
 </head>
 <body>
@@ -237,9 +271,13 @@
         <div class="lich" id="tq-lich" aria-hidden="true"></div>
         <div id="tq-ky" class="sub-line"></div>
       </div>
+      <div id="tq-canh-bao" class="canh-bao"></div>
+      <button id="nut-can-pl" type="button" class="primary full-btn hidden" onclick="chuyenTab('phan-loai')">
+        Cần phân loại (0)
+      </button>
       <div class="quick-actions">
-        <button type="button" class="quick-btn" onclick="moDoiSoat()">Đối soát</button>
-        <button type="button" class="quick-btn" onclick="moNhapAnh()">Nhập ảnh</button>
+        <button type="button" class="quick-btn" onclick="moDoiSoat()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Đối soát</button>
+        <button type="button" class="quick-btn" onclick="moNhapAnh()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Nhập ảnh</button>
       </div>
       <div class="card">
         <div class="dong-tom"><span>Tiền tiêu được</span><b id="tq-tong" style="font-size:22px;">…</b></div>
@@ -256,10 +294,6 @@
         <div class="dong-tom"><span>Dự kiến cả năm</span><b id="tq-oh-nam">…</b></div>
         <div class="sub-line" id="tq-oh-tong" style="margin:6px 0 0;font-size:13px;"></div>
       </div>
-      <div id="tq-canh-bao" class="canh-bao"></div>
-      <button id="nut-can-pl" type="button" class="primary full-btn" onclick="chuyenTab('phan-loai')">
-        Cần phân loại (0)
-      </button>
     </section>
 
     <section id="tab-phan-loai" class="hidden">
@@ -305,14 +339,15 @@
         <textarea id="chat-o" rows="2" placeholder="VD: Tai nghe A 1,2tr hay B 1,8tr, nên lấy cái nào?"></textarea>
         <button id="chat-gui" type="button" class="primary" onclick="guiHoi()">Gửi</button>
       </div>
-      <label class="chat-giu" style="margin-top:10px;">AI trả lời
+      <div class="card chat-cai-dat" style="margin-top:14px;">
+      <label class="chat-giu">AI trả lời
         <select id="chat-ai" onchange="try{localStorage.setItem('hoi_ai',this.value)}catch(e){}">
           <option value="haiku">Claude Haiku (rẻ)</option>
           <option value="sonnet">Claude Sonnet (kỹ hơn, tốn hơn vài lần)</option>
           <option value="gemini">Gemini (miễn phí)</option>
         </select>
       </label>
-      <div class="sub-line" style="margin:6px 0 0;font-size:13px;">Gemini chỉ nhận số tiền &amp; mục chi (đã ẩn tên người, cửa hàng và ghi chú).</div>
+      <div class="sub-line">Gemini chỉ nhận số tiền &amp; mục chi (đã ẩn tên người, cửa hàng và ghi chú).</div>
       <label class="chat-giu">Lưu cuộc trò chuyện
         <select id="chat-giu" onchange="doiGiuChat()">
           <option value="1">1 ngày</option>
@@ -323,7 +358,8 @@
           <option value="0">Không xóa</option>
         </select>
       </label>
-      <div class="sub-line" style="margin-top:6px;">Chat lưu trên máy này (iPhone và Android không dùng chung). Ảnh chỉ lưu bản thu nhỏ.</div>
+      <div class="sub-line">Chat lưu trên máy này (iPhone và Android không dùng chung). Ảnh chỉ lưu bản thu nhỏ.</div>
+      </div>
     </section>
 
     <section id="tab-them" class="hidden">
@@ -352,7 +388,7 @@
             <input id="cn-nguoi" type="text" style="flex:1;width:100%;" placeholder="Người">
             <input id="cn-so-tien" type="number" style="flex:1;width:100%;" placeholder="Số tiền">
           </div>
-          <div class="form-row">
+          <div class="form-row boc">
             <select id="cn-chieu">
               <option value="cho_vay">Cho vay (họ nợ mình)</option>
               <option value="vay">Vay (mình nợ họ)</option>
@@ -615,7 +651,9 @@
     var DEM_PL = 0;
     function datDemPL(n) {
       DEM_PL = Math.max(0, n);
-      document.getElementById('nut-can-pl').textContent = 'Cần phân loại (' + DEM_PL + ')';
+      var nutPL = document.getElementById('nut-can-pl');
+      nutPL.textContent = 'Cần phân loại (' + DEM_PL + ')';
+      nutPL.classList.toggle('hidden', DEM_PL === 0);
       var c = document.getElementById('cham-pl');
       c.textContent = DEM_PL; c.classList.toggle('hidden', DEM_PL === 0);
     }
@@ -1696,11 +1734,12 @@
         hop.innerHTML = '';
         (kq.muc || []).forEach(function (m) {
           var d = document.createElement('div');
-          d.className = 'item-head';
-          d.style.padding = '6px 0';
-          d.style.borderBottom = '1px solid var(--border)';
+          d.className = 'dong-cai-dat item-head';
+          d.style.margin = '0';
           var trai = document.createElement('div');
-          trai.textContent = m.ten + ' (' + tien(m.da_chi) + ' / ' + tien(m.han_muc) + ')';
+          var ten = document.createElement('div'); ten.className = 'ten'; ten.textContent = m.ten;
+          var phu = document.createElement('div'); phu.className = 'phu'; phu.textContent = tien(m.da_chi) + ' / ' + tien(m.han_muc);
+          trai.appendChild(ten); trai.appendChild(phu);
           var phai = document.createElement('div');
           phai.style.fontWeight = '700';
           phai.style.whiteSpace = 'nowrap';
@@ -1725,12 +1764,15 @@
         hop.innerHTML = '';
         (kq.ds || []).forEach(function (d) {
           var wrap = document.createElement('div');
-          wrap.style.padding = '8px 0';
-          wrap.style.borderBottom = '1px solid var(--border)';
+          wrap.className = 'dong-cai-dat';
           var top = document.createElement('div');
           top.className = 'item-head';
-          var t1 = document.createElement('span');
-          t1.textContent = d.nguoi + ' (' + (d.chieu === 'cho_vay' ? 'họ nợ' : 'mình nợ') + (d.han ? (' · hạn ' + d.han) : '') + ')';
+          top.style.margin = '0';
+          var t1 = document.createElement('div');
+          var t1Ten = document.createElement('div'); t1Ten.className = 'ten'; t1Ten.textContent = d.nguoi;
+          var t1Phu = document.createElement('div'); t1Phu.className = 'phu';
+          t1Phu.textContent = (d.chieu === 'cho_vay' ? 'Họ nợ mình' : 'Mình nợ họ') + (d.han ? (' · hạn ' + d.han) : '');
+          t1.appendChild(t1Ten); t1.appendChild(t1Phu);
           var t2 = document.createElement('span');
           t2.className = 'item-amt';
           t2.textContent = tien(d.so_tien);
@@ -1800,15 +1842,17 @@
         hop.innerHTML = '';
         (kq.ds || []).forEach(function (q) {
           var wrap = document.createElement('div');
-          wrap.style.padding = '8px 0';
-          wrap.style.borderBottom = '1px solid var(--border)';
+          wrap.className = 'dong-cai-dat';
 
           var lbl = document.createElement('div');
-          lbl.style.fontWeight = '600';
-          lbl.style.marginBottom = '6px';
-          lbl.textContent = q.mau + ' (' + q.kieu + ' · ' + q.so_lan + ' lần)'
+          lbl.className = 'ten';
+          lbl.textContent = q.mau;
+          var lblPhu = document.createElement('div');
+          lblPhu.className = 'phu';
+          lblPhu.textContent = q.kieu + ' · ' + q.so_lan + ' lần'
             + (q.loai && q.loai !== 'chi' ? (' · ' + q.loai) : '') + (q.tai_khoan ? (' → ' + q.tai_khoan) : '');
           wrap.appendChild(lbl);
+          wrap.appendChild(lblPhu);
 
           var row = document.createElement('div');
           row.className = 'form-row';
