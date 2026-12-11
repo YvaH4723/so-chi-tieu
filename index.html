@@ -1505,6 +1505,11 @@ button.dang-gui { opacity: .55; cursor: progress; }
       card.appendChild(dong);
 
       if (k.loai === 'tach') {
+        // Tách sai số tiền: chạm dòng gốc để tách lại, các phần cũ được thay bằng phần mới.
+        var khungTachLai = taoKhungTach(k);
+        card.appendChild(khungTachLai);
+        dong.style.cursor = 'pointer';
+        dong.onclick = function () { khungTachLai.classList.toggle('hidden'); };
         return card;
       }
 
