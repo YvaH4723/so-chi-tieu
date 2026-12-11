@@ -462,6 +462,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
       <input id="gn-muc" type="hidden">
       <div id="gn-chips" class="chips"></div>
       <div class="form-row"><input id="gn-ghi-chu" type="text" placeholder="Ghi chú (không bắt buộc)"></div>
+      <label id="gn-mai-wrap" class="sub-line" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input id="gn-mai" type="checkbox" style="width:auto;margin:0"> Mua cho ngày mai (tính vào tiền ngày mai)</label>
       <button id="gn-luu" type="button" class="primary full-btn" onclick="luuGhiNhanh()">Lưu</button>
       <div id="gn-goi-y" class="sub-line" style="margin:0">Chi bằng thẻ Liobank thì không cần ghi ở đây, sổ tự bắt.</div>
     </div>
@@ -711,13 +712,20 @@ button.dang-gui { opacity: .55; cursor: progress; }
 
     // Lệnh chỉ đọc: hiện ngay bản lưu lần trước (nếu có), rồi gọi máy chủ và chỉ vẽ lại khi số thật sự khác cache.
     // Nút vừa bấm của lệnh ghi: mờ đi + không bấm lại được tới khi máy chủ trả lời.
+    // Safari iPhone không focus <button> khi chạm: nhớ nút vừa chạm.
+    var NUT_VUA_CHAM = null, LUC_CHAM = 0;
+    document.addEventListener('click', function (e) {
+      NUT_VUA_CHAM = e.target && e.target.closest ? e.target.closest('button') : null; LUC_CHAM = Date.now();
+    }, true);
     function khoaNutDangBam() {
       var n = document.activeElement;
+      if ((!n || n.tagName !== 'BUTTON') && Date.now() - LUC_CHAM < 1000) n = NUT_VUA_CHAM;
       if (!n || n.tagName !== 'BUTTON') return function () {};
       n.classList.add('dang-gui'); n.disabled = true; n.setAttribute('aria-busy', 'true');
       return function () { n.classList.remove('dang-gui'); n.disabled = false; n.removeAttribute('aria-busy'); };
     }
 
+    var MOI_GHI_TT = 0;
     function goiApi(payload, cb, loiCb) {
       if (!KHOA_API) { hienKhungKhoa(); if (loiCb) loiCb(); return; }
       var gui = {}; Object.keys(payload).forEach(function (k) { if (k !== '_thuLai' && k !== '_cuStr') gui[k] = payload[k]; });
@@ -727,6 +735,11 @@ button.dang-gui { opacity: .55; cursor: progress; }
       var cuStr = payload._cuStr || '';
       if (laDoc && !payload._thuLai) {
         var cu = docCache(khoaCache);
+        if (cu && khoaCache === 'tom_tat' && Date.now() - MOI_GHI_TT < 15000) {
+          MOI_GHI_TT = 0;
+          cb(cu, false);
+          return;
+        }
         if (cu) {
           cuStr = JSON.stringify(cu);
           payload._cuStr = cuStr;
@@ -744,7 +757,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
           if (!kq || !kq.ok) {
             if (laDoc) loiSoMoi(khoaCache);
             hienLoi((kq && (kq.thong_bao || kq.loi)) || 'Lỗi không xác định');
-            if (loiCb) loiCb();
+            if (loiCb) loiCb(kq);
             return;
           }
           if (laDoc) {
@@ -752,8 +765,11 @@ button.dang-gui { opacity: .55; cursor: progress; }
             var moiStr = JSON.stringify(kq);
             ghiCache(khoaCache, kq);
             if (cuStr && moiStr === cuStr) return;
-          } else {
+          } else if (gui.lenh !== 'hoi') {
+            // Hỏi AI không đổi số nào: giữ nguyên số đã lưu.
             xoaCacheDoc();
+            // Lệnh ghi trả kèm tóm tắt mới: lưu luôn, tab Tổng quan hiện ngay không phải gọi lại.
+            if (kq.tom_tat) { ghiCache('tom_tat', kq.tom_tat); MOI_GHI_TT = Date.now(); }
           }
           cb(kq, false);
         })
@@ -1350,24 +1366,10 @@ button.dang-gui { opacity: .55; cursor: progress; }
       return y + '-' + m + '-' + day;
     }
 
+    // Máy chủ tự tính khoảng ngày: app để chạy nền qua đêm hoặc vừa nhận lương thì ngày ở máy đã cũ.
     function tinhKhoangSo(loai) {
-      if (loai === '7_ngay') {
-        if (KY_HOM_NAY) {
-          var ph = KY_HOM_NAY.split('-').map(Number);
-          var dHn = new Date(ph[0], ph[1] - 1, ph[2]);
-          var dTu7 = new Date(dHn.getTime() - 6 * 86400000);
-          return { tu: dinhDangYMD(dTu7), den: KY_HOM_NAY };
-        }
-        return { so_ngay: 7 };
-      }
-      if (loai === 'thang_truoc' && KY_BAT_DAU) {
-        var p = KY_BAT_DAU.split('-').map(Number);
-        var dBatDau = new Date(p[0], p[1] - 1, p[2]);
-        var cuoiThangTruoc = new Date(p[0], p[1] - 1, 0).getDate();
-        var dTruoc = new Date(p[0], p[1] - 2, Math.min(p[2], cuoiThangTruoc));
-        var dCuoi = new Date(dBatDau.getTime() - 86400000);
-        return { tu: dinhDangYMD(dTruoc), den: dinhDangYMD(dCuoi) };
-      }
+      if (loai === '7_ngay') return { so_ngay: 7 };
+      if (loai === 'thang_truoc') return { khoang: 'thang_truoc' };
       return {};
     }
 
@@ -1393,28 +1395,10 @@ button.dang-gui { opacity: .55; cursor: progress; }
           return;
         }
       }
-      if (document.getElementById('so-khoang').value === 'thang_truoc' && !KY_BAT_DAU) {
-        var cacheTT = docCache('tom_tat');
-        if (cacheTT && cacheTT.ky && cacheTT.ky.bat_dau) {
-          if (cacheTT.hom_nay) KY_HOM_NAY = cacheTT.hom_nay;
-          KY_BAT_DAU = cacheTT.ky.bat_dau;
-        } else {
-          var daGoiTT = false;
-          goiApi({ lenh: 'tom_tat' }, function (kq) {
-            if (kq.hom_nay) KY_HOM_NAY = kq.hom_nay;
-            if (kq.ky && kq.ky.bat_dau) KY_BAT_DAU = kq.ky.bat_dau;
-            if (daGoiTT) return;
-            daGoiTT = true;
-            taiSoThuc();
-          }, function () {
-            if (!daGoiTT) document.getElementById('ds-so').textContent = 'Không tải được dữ liệu.';
-          });
-          return;
-        }
-      }
       taiSoThuc();
     }
 
+    var LUOT_SO = 0;
     function taiSoThuc() {
       var hop = document.getElementById('ds-so');
       hop.textContent = 'Đang tải…';
@@ -1426,10 +1410,15 @@ button.dang-gui { opacity: .55; cursor: progress; }
       if (kh.tu) req.tu = kh.tu;
       if (kh.den) req.den = kh.den;
       if (kh.so_ngay) req.so_ngay = kh.so_ngay;
+      if (kh.khoang) req.khoang = kh.khoang;
       if (muc) req.muc = muc;
       if (tim) req.tim = tim;
 
+      // Gõ tìm hoặc đổi lọc nhanh: chỉ vẽ kết quả của lần gọi mới nhất (câu trả lời cũ về muộn không được đè).
+      var luot = ++LUOT_SO;
       goiApi(req, function (kq, laCache) {
+        if (luot !== LUOT_SO) return;
+        if (kq.hom_nay) KY_HOM_NAY = kq.hom_nay;
         document.getElementById('so-tong').innerHTML = '';
         [['Tổng chi', kq.tong_chi, 'chi'], ['Tổng thu', kq.tong_thu, 'thu']].forEach(function (x) {
           var k = document.createElement('div'); k.className = 'kpi';
@@ -1816,6 +1805,8 @@ button.dang-gui { opacity: .55; cursor: progress; }
           btn.type = 'button';
           btn.textContent = 'Trả';
           btn.onclick = function () {
+            var soTra = Number(inp.value) || 0;
+            if (!confirm('Ghi đã trả ' + tien(soTra) + (soTra >= d.so_tien ? ' (tất toán cả khoản)' : '') + ' · ' + (d.nguoi || '') + '?')) return;
             btn.disabled = true;
             goiApi({
               lenh: 'tra_no',
@@ -2273,17 +2264,22 @@ button.dang-gui { opacity: .55; cursor: progress; }
         return;
       }
 
-      var i = 0;
+      // Gửi ảnh cuối (ngày cũ nhất) trước, ảnh 1 (có số dư) sau cùng và chỉ ảnh đó đối soát:
+      // đối soát ở ảnh 1 khi các ngày cũ ở ảnh sau chưa vào sổ sẽ ra lệch giả (Ống Heo ảo).
+      var conLai = dsGui.map(function (_, k) { return k; }).reverse();
+      var daXong = 0;
       function guiTiep() {
-        if (i >= dsGui.length) { ketThuc(true); return; }
-        btn.textContent = 'Đang đọc ảnh ' + (i + 1) + '/' + dsGui.length + '…';
-        goiApi({ lenh: 'nhap_anh', anh: dsGui[i], doi_soat: doiSoat }, function (res) {
-          ketQuaTB.push(dsGui.length > 1 ? ('Ảnh ' + (i + 1) + ':\n' + (res.thong_bao || 'Xong')) : (res.thong_bao || 'Xong'));
+        if (!conLai.length) { ketThuc(true); return; }
+        var k = conLai[0];
+        btn.textContent = 'Đang đọc ảnh ' + (daXong + 1) + '/' + dsGui.length + '…';
+        goiApi({ lenh: 'nhap_anh', anh: dsGui[k], doi_soat: doiSoat && k === 0 }, function (res) {
+          ketQuaTB.unshift(dsGui.length > 1 ? ('Ảnh ' + (k + 1) + ':\n' + (res.thong_bao || 'Xong')) : (res.thong_bao || 'Xong'));
           tongCanPL += Number(res.can_phan_loai) || 0;
-          i++;
+          conLai.shift();
+          daXong++;
           guiTiep();
         }, function () {
-          if (i > 0) { NA_ANH = dsGui.slice(i); veAnhNhap(); }
+          if (daXong > 0) { NA_ANH = conLai.slice().sort(function (a, b) { return a - b; }).map(function (j) { return dsGui[j]; }); veAnhNhap(); }
           ketThuc(false);
         });
       }
@@ -2297,6 +2293,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
       }
       document.getElementById('nl-luong').value = '';
       document.getElementById('nl-no-the').value = '';
+      NL_EP = false;
       document.getElementById('nl-hien').textContent = '0đ';
       suaInputNhanLuong();
       moSheet('sheet-nhan-luong');
@@ -2327,6 +2324,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
       }
       return dong.join('\n\n');
     }
+    var NL_EP = false;
     function chayNhanLuong(laThu) {
       var luong = Number(document.getElementById('nl-luong').value);
       if (!(luong > 0)) { hienLoi('Nhập số lương lớn hơn 0'); return; }
@@ -2342,7 +2340,8 @@ button.dang-gui { opacity: .55; cursor: progress; }
         lenh: 'nhan_luong',
         luong: Math.round(luong),
         no_the: Math.round(noThe),
-        thu: Boolean(laThu)
+        thu: Boolean(laThu),
+        ep: NL_EP
       }, function (res) {
         btnThu.disabled = false; btnXN.disabled = false;
         var kqEl = document.getElementById('nl-ket-qua');
@@ -2360,8 +2359,14 @@ button.dang-gui { opacity: .55; cursor: progress; }
             taiTabHienTai();
           }
         }
-      }, function () {
+      }, function (res) {
         btnThu.disabled = false; btnXN.disabled = false;
+        // Lương trả sớm (vd trước Tết) khi kỳ trước mới mở dưới 20 ngày: hỏi rồi cho mở kỳ mới.
+        if (res && res.can_ep && !NL_EP && confirm((res.loi || '') + '\n\nĐây là lương trả sớm (vd trước Tết)? Bấm OK để vẫn mở kỳ lương mới.')) {
+          NL_EP = true;
+          hienLoi('');
+          chayNhanLuong(laThu);
+        }
       });
     }
 
@@ -2382,6 +2387,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
         viSel.appendChild(OPT_MB);
       }
       document.getElementById('gn-vi-wrap').classList.toggle('hidden', cd === 'annam_an');
+      document.getElementById('gn-mai-wrap').classList.toggle('hidden', cd === 'annam_tra');
       document.getElementById('gn-chips').classList.toggle('hidden', cd !== 'thuong');
       var td = document.getElementById('gn-tieu-de');
       var gy = document.getElementById('gn-goi-y');
@@ -2446,6 +2452,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
       document.getElementById('gn-vi').value = 'tien_mat';
       chonCheDoGN('thuong');
       document.getElementById('gn-ghi-chu').value = '';
+      document.getElementById('gn-mai').checked = false;
       moSheet('ghi-nhanh');
       document.getElementById('gn-tien').focus();
     }
@@ -2478,6 +2485,11 @@ button.dang-gui { opacity: .55; cursor: progress; }
         payload.tai_khoan = document.getElementById('gn-vi').value;
         payload.muc = document.getElementById('gn-muc').value;
       }
+      if (document.getElementById('gn-mai').checked && GN_CHE_DO !== 'annam_tra' && KY_HOM_NAY) {
+        var pm = KY_HOM_NAY.split('-').map(Number);
+        payload.ngay = dinhDangYMD(new Date(pm[0], pm[1] - 1, pm[2] + 1));
+      }
+      payload.kem_tom_tat = true;
       btn.disabled = true;
       goiApi(payload, function (res) {
         btn.disabled = false;
@@ -2500,6 +2512,14 @@ button.dang-gui { opacity: .55; cursor: progress; }
     KHOA_API = docKhoa();
     if (!KHOA_API) hienKhungKhoa();
     else taiTabHienTai();
+    // Điện thoại giữ app trong bộ nhớ: mở lại sau ≥1 phút thì tải lại số (sáng hôm sau không còn số của hôm qua).
+    // Mở được app khi mạng yếu/mất mạng (xem sw.js: luôn lấy bản mới khi có mạng).
+    if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+    var LUC_AN = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { LUC_AN = Date.now(); return; }
+      if (LUC_AN && Date.now() - LUC_AN > 60000 && KHOA_API && !document.querySelector('.sheet-nen:not(.hidden)')) taiTabHienTai();
+    });
   </script>
 </body>
 </html>
