@@ -1062,6 +1062,9 @@ button.dang-gui { opacity: .55; cursor: progress; }
     function taiPhanLoai() {
       var hop = document.getElementById('ds-phan-loai');
       hop.textContent = 'Đang tải…';
+      // iPhone không focus nút khi chạm, nên activeElement không đủ: đánh dấu khi người dùng chạm/đổi gì trong danh sách.
+      var dangSua = false;
+      hop.onclick = hop.onchange = function () { dangSua = true; };
       goiApi({ lenh: 'cho_phan_loai' }, function (kq, laCache) {
         var ds = kq.khoan || [];
         var muc = kq.muc || [];
@@ -1069,7 +1072,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
         if (kq.tai_khoan && kq.tai_khoan.length) DS_TK_CACHE = kq.tai_khoan;
         if (muc.length) capNhatDropdownMucSo(muc);
         datDemPL(ds.length);
-        if (!laCache && hop.contains(document.activeElement)) {
+        if (!laCache && (dangSua || hop.contains(document.activeElement))) {
           hienThongBaoNgan('Có dữ liệu mới, bấm Làm mới để cập nhật');
           return;
         }
