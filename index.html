@@ -246,6 +246,38 @@ body.dang-tai::before { content: ""; position: fixed; top: env(safe-area-inset-t
 @keyframes vach-tai { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 button.dang-gui { opacity: .55; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { body.dang-tai::before { animation: none; background: var(--accent); opacity: .6; } }
+
+/* Ngân sách 4 ngăn: ví tuần, ngày lương, quỹ, Có nên mua?, báo cáo tuần */
+.vt-so { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 2px 0 8px; }
+.vt-so.am { color: var(--over); }
+.vt-so small { font-size: 16px; font-weight: 600; color: var(--sub); margin-left: 4px; letter-spacing: 0; }
+.vt-nap { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, #4C8DF6 12%, var(--surface)); color: #2F6BD1; font-weight: 600; font-size: 14px; }
+@media (prefers-color-scheme: dark) { .vt-nap { color: #8DB4F8; } }
+.vt-nap button, .buoc button, .quy-nut button { border: none; background: var(--accent); color: var(--accent-ink); min-height: 36px; white-space: nowrap; }
+.buoc { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.buoc:first-of-type { border-top: none; }
+.buoc .ten { font-weight: 600; }
+.buoc .phu { color: var(--sub); font-size: 13px; }
+.buoc.xong .ten { color: var(--sub); text-decoration: line-through; }
+.buoc .dau { color: var(--in); font-weight: 700; white-space: nowrap; }
+.quy-dong { padding: 10px 0; border-top: 1px solid var(--line); }
+.quy-dong:first-of-type { border-top: none; }
+.quy-nut { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.quy-nut button { flex: 1 1 140px; white-space: normal; line-height: 1.25; }
+.quy-nut button.phu { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.kl { font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
+.kl.nen { color: var(--in); } .kl.cho { color: var(--warn); } .kl.khong { color: var(--over); }
+.luat { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+.luat:first-child { border-top: none; }
+.luat .dau { width: 22px; flex-shrink: 0; text-align: center; }
+.luat .phu { color: var(--sub); font-size: 13px; }
+.diem-tuan { display: flex; gap: 10px; margin: 8px 0 4px; }
+.diem-tuan .kpi { background: var(--soft); box-shadow: none; padding: 10px 12px; }
+.diem-tuan .kpi .so { font-size: 17px; }
+.nhac-no { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.nhac-no button { border: none; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); min-height: 36px; white-space: nowrap; }
+.quick-actions .quick-btn { padding: 10px 6px; font-size: 13px; gap: 6px; }
 </style>
 </head>
 <body>
@@ -279,6 +311,15 @@ button.dang-gui { opacity: .55; cursor: progress; }
         <div class="lich" id="tq-lich" aria-hidden="true"></div>
         <div id="tq-ky" class="sub-line"></div>
       </div>
+      <div class="card hidden" id="tq-vt">
+        <div class="item-head" style="margin:0 0 2px;align-items:center"><span class="card-label" id="tq-vt-ten">Ví tuần</span><span class="pill" id="tq-vt-ngay" style="margin:0"></span></div>
+        <div class="vt-so" id="tq-vt-con">…</div>
+        <div class="progress-track"><div class="progress-fill" id="tq-vt-fill" style="width:0%"></div></div>
+        <div class="budget-sub"><span id="tq-vt-tieu"></span><span id="tq-vt-pt"></span></div>
+        <div class="sub-line hidden" id="tq-vt-sau" style="margin:6px 0 0;font-size:13px"></div>
+        <div id="tq-vt-nap" class="vt-nap hidden"><span id="tq-vt-nap-chu"></span><button type="button" class="nut-nho" onclick="napViTuan()">Đã nạp</button></div>
+      </div>
+      <div class="sub-line hidden" id="tq-vt-sap" style="margin:-2px 4px 12px;font-size:14px;"></div>
       <div id="tq-canh-bao" class="canh-bao"></div>
       <button id="nut-can-pl" type="button" class="primary full-btn hidden" onclick="chuyenTab('phan-loai')">
         Cần phân loại (0)
@@ -286,6 +327,13 @@ button.dang-gui { opacity: .55; cursor: progress; }
       <div class="quick-actions">
         <button type="button" class="quick-btn" onclick="moDoiSoat()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Đối soát</button>
         <button type="button" class="quick-btn" onclick="moNhapAnh()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Nhập ảnh</button>
+        <button type="button" class="quick-btn" onclick="moNenMua()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Nên mua?</button>
+      </div>
+      <div class="card hidden" id="tq-nl">
+        <div class="item-head" style="margin:0 0 4px"><b>Ngày lương: để dành trước</b><span class="pill" id="tq-nl-dem" style="margin:0"></span></div>
+        <div class="sub-line" style="font-size:13px;margin-bottom:4px">Chuyển theo thứ tự từ ACB, xong bước nào bấm bước đó (luật 1).</div>
+        <div id="tq-nl-ds"></div>
+        <div id="tq-nl-acb" class="sub-line" style="font-size:13px;margin:8px 0 0"></div>
       </div>
       <div class="card">
         <div class="dong-tom"><span>Tiền tiêu được</span><b id="tq-tong" style="font-size:22px;">…</b></div>
@@ -294,6 +342,14 @@ button.dang-gui { opacity: .55; cursor: progress; }
       <div class="card">
         <div class="dong-tom"><span>Người yêu và ăn ngoài</span><b id="tq-ny">…</b></div>
         <div class="dong-tom"><span>Ví</span><b id="tq-vi">…</b></div>
+      </div>
+      <div class="card hidden" id="tq-quy">
+        <div class="item-head" style="margin:0 0 4px"><b>Quỹ để dành</b><span id="tq-quy-tong" class="item-amt"></span></div>
+        <div id="tq-quy-ds"></div>
+        <div class="quy-nut">
+          <button type="button" class="nut-nho phu" onclick="moRutQuy()">Rút quỹ (cần lý do)</button>
+          <button type="button" class="nut-nho hidden" id="tq-quy-lydo" onclick="moRutQuy()"></button>
+        </div>
       </div>
       <div class="card hidden" id="tq-oh">
         <div class="dong-tom"><span>🐷 Ống Heo tích kỳ này</span><b id="tq-oh-ky">…</b></div>
@@ -380,6 +436,19 @@ button.dang-gui { opacity: .55; cursor: progress; }
         </div>
         <button type="button" class="full-btn" style="margin-bottom:0;" onclick="moNhanLuong()">Nhận lương (mở kỳ mới)</button>
       </div>
+      <details class="card" open id="bct">
+        <summary>Báo cáo tuần</summary>
+        <div class="chips" style="margin:10px 0 0">
+          <button type="button" id="bct-nay" class="chip nho chon" onclick="taiBaoCaoTuan('nay')">Tuần này</button>
+          <button type="button" id="bct-truoc" class="chip nho" onclick="taiBaoCaoTuan('truoc')">Tuần trước</button>
+        </div>
+        <div id="bct-dau" class="sub-line" style="margin:8px 0 0"></div>
+        <div id="bct-diem" class="diem-tuan"></div>
+        <div id="bct-luat"></div>
+        <div id="bct-them" class="sub-line" style="white-space:pre-line;margin:8px 0 0;font-size:14px"></div>
+        <div id="bct-no-dau" class="card-label" style="margin-top:12px;font-weight:700;color:var(--ink)"></div>
+        <div id="bct-no"></div>
+      </details>
       <details class="card" open>
         <summary>Báo cáo kỳ</summary>
         <div id="bc-thong-bao" style="white-space:pre-line;margin:10px 0;font-weight:600;"></div>
@@ -545,6 +614,59 @@ button.dang-gui { opacity: .55; cursor: progress; }
     </div>
   </div>
 
+  <div id="sheet-nen-mua" class="sheet-nen hidden" onclick="if (event.target === this) dongSheet('sheet-nen-mua')">
+    <div class="sheet">
+      <div class="item-head" style="align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">Có nên mua?</h2>
+        <button type="button" class="icon-btn" aria-label="Đóng" onclick="dongSheet('sheet-nen-mua')" style="font-size:26px">✕</button>
+      </div>
+      <div id="nm-hien" class="tien-hien">0đ</div>
+      <input id="nm-tien" type="number" inputmode="numeric" placeholder="Giá món, vd 450000" oninput="document.getElementById('nm-hien').textContent = tien(Number(this.value) || 0)">
+      <div class="form-row"><input id="nm-ten" type="text" placeholder="Tên món (để nhận ra khi hỏi lại)"></div>
+      <div id="nm-loai" class="chips">
+        <button type="button" class="chip nho chon" data-loai="mua" onclick="chonLoaiNM(this)">Đồ dùng, khác</button>
+        <button type="button" class="chip nho" data-loai="ny" onclick="chonLoaiNM(this)">Đi chơi người yêu</button>
+        <button type="button" class="chip nho" data-loai="qua" onclick="chonLoaiNM(this)">Quà</button>
+        <button type="button" class="chip nho" data-loai="cho_vay" onclick="chonLoaiNM(this)">Cho vay</button>
+        <button type="button" class="chip nho" data-loai="mua_ho" onclick="chonLoaiNM(this)">Mua hộ</button>
+        <button type="button" class="chip nho" data-loai="thiet_yeu" onclick="chonLoaiNM(this)">Thuốc, y tế, sửa xe</button>
+      </div>
+      <div class="form-row hidden" id="nm-nguoi-wrap"><input id="nm-nguoi" type="text" placeholder="Người vay / người nhờ mua"></div>
+      <button id="nm-hoi" type="button" class="primary full-btn" onclick="hoiNenMua()">Hỏi</button>
+      <div id="nm-kq" class="ket-qua-hop hidden"></div>
+      <div id="nm-cho-dau" class="card-label hidden" style="margin-top:8px;font-weight:700;color:var(--ink)">Đang chờ 24 giờ</div>
+      <div id="nm-cho"></div>
+    </div>
+  </div>
+
+  <div id="sheet-rut-quy" class="sheet-nen hidden" onclick="if (event.target === this) dongSheet('sheet-rut-quy')">
+    <div class="sheet">
+      <div class="item-head" style="align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">Rút quỹ</h2>
+        <button type="button" class="icon-btn" aria-label="Đóng" onclick="dongSheet('sheet-rut-quy')" style="font-size:26px">✕</button>
+      </div>
+      <div id="rq-chua-ly-do"></div>
+      <div id="rq-moi-dau" class="card-label hidden" style="font-weight:700;color:var(--ink);margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line)">Rút tiền mới</div>
+      <div class="sub-line" style="font-size:14px">Luật 3: chỉ rút khi khẩn cấp thật (ốm đau, tai nạn, hỏng xe, mất việc) hoặc dùng đúng mục đích quỹ. Rút vì việc khác thì phải trả lại quỹ mỗi kỳ lương.</div>
+      <div class="form-row"><select id="rq-quy"></select></div>
+      <input id="rq-tien" type="number" inputmode="numeric" placeholder="Số tiền rút">
+      <div class="form-row">
+        <select id="rq-den">
+          <option value="liobank">Chuyển vào Liobank</option>
+          <option value="tien_mat">Rút ra tiền mặt</option>
+          <option value="mbbank">Chuyển vào MBBank</option>
+        </select>
+      </div>
+      <div class="form-row"><input id="rq-ly-do" type="text" placeholder="Lý do (bắt buộc)"></div>
+      <label class="check-row"><input id="rq-khan-cap" type="checkbox" onchange="suaRutKhanCap()"><span>Khẩn cấp thật hoặc đúng mục đích quỹ (không phải trả lại)</span></label>
+      <div id="rq-tra-wrap">
+        <div class="card-label">Trả lại quỹ mỗi kỳ lương</div>
+        <input id="rq-tra" type="number" inputmode="numeric" placeholder="vd 300000">
+      </div>
+      <button id="rq-luu" type="button" class="primary full-btn" style="margin-bottom:0" onclick="rutQuy()">Rút &amp; ghi sổ</button>
+    </div>
+  </div>
+
   <nav class="tab-bar">
     <button id="btn-tab-tong-quan" type="button" class="tab-btn active" onclick="chuyenTab('tong-quan')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Tổng quan</button>
     <button id="btn-tab-phan-loai" type="button" class="tab-btn" onclick="chuyenTab('phan-loai')"><span id="cham-pl" class="cham hidden"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><path d="M17 15l2 2 3-4"/></svg>Phân loại</button>
@@ -674,7 +796,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
     }
 
     var URL_API = 'https://script.google.com/macros/s/AKfycbynzKQPWSVG09GHnTSz-LtH86RhG3buv_OPzBfX7YdoGjEkFuUvnKJt4gYoiVHIssGpMw/exec';
-    var CHI_DOC = ['tom_tat', 'ngan_sach', 'cho_phan_loai', 'so_giao_dich', 'bao_cao', 'cong_no', 'quy_tac', 'cai_dat'];
+    var CHI_DOC = ['tom_tat', 'ngan_sach', 'cho_phan_loai', 'so_giao_dich', 'bao_cao', 'cong_no', 'quy_tac', 'cai_dat', 'quy', 'bao_cao_tuan'];
     function docCache(k) { try { return JSON.parse(localStorage.getItem('cache_' + k) || 'null'); } catch (e) { return null; } }
     function ghiCache(k, v) { try { localStorage.setItem('cache_' + k, JSON.stringify(v)); localStorage.setItem('cache_t:' + k, String(Date.now())); } catch (e) {} }
     function luocCache(k) { try { return Number(localStorage.getItem('cache_t:' + k)) || 0; } catch (e) { return 0; } }
@@ -755,6 +877,16 @@ button.dang-gui { opacity: .55; cursor: progress; }
         .then(function (kq) {
           doiDangTai(-1); moKhoaNut();
           if (!kq || !kq.ok) {
+            // Luật 5: vượt rào cho vay thì máy chủ đòi lý do; hỏi rồi gửi lại cùng lệnh.
+            if (kq && kq.can_ly_do && !gui.ly_do) {
+              var lyDo = prompt((kq.loi || 'Cần ghi lý do') + '\n\nLý do:', '');
+              if (lyDo && lyDo.trim().length >= 4) {
+                var lai = {}; Object.keys(payload).forEach(function (k) { if (k !== '_cuStr' && k !== '_thuLai') lai[k] = payload[k]; });
+                lai.ly_do = lyDo.trim();
+                goiApi(lai, cb, loiCb);
+                return;
+              }
+            }
             if (laDoc) loiSoMoi(khoaCache);
             hienLoi((kq && (kq.thong_bao || kq.loi)) || 'Lỗi không xác định');
             if (loiCb) loiCb(kq);
@@ -955,6 +1087,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
     }
 
     function taiTongQuan() {
+      taiQuy();
       goiApi({ lenh: 'tom_tat' }, function (kq) {
         var an = kq.an_hom_nay;
         var elAn = document.getElementById('tq-an');
@@ -980,6 +1113,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
           document.getElementById('tq-tong').textContent = tien(kq.tien_con.tong);
           var hopVi = document.getElementById('tq-cac-vi'); hopVi.innerHTML = '';
           (kq.tien_con.vi || []).forEach(function (v) {
+            if (kq.ap_dung_tu && v.tiet_kiem) return;
             var d = document.createElement('div'); d.className = 'dong-vi';
             var a = document.createElement('span');
             var cham = document.createElement('i'); cham.className = 'cham-vi' + (v.tiet_kiem ? ' tk' : '');
@@ -1017,6 +1151,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
           elCB.appendChild(d);
         });
         if (kq.hom_nay) KY_HOM_NAY = kq.hom_nay;
+        veViTuan(kq);
         if (kq.tien_an_ngay) TIEN_AN_NGAY = kq.tien_an_ngay;
         if (kq.han_muc_tin_dung) HAN_MUC_TD = kq.han_muc_tin_dung;
         if (kq.tien_con && kq.tien_con.vi) {
@@ -1721,6 +1856,7 @@ button.dang-gui { opacity: .55; cursor: progress; }
     }
 
     function taiThemThuc() {
+      taiBaoCaoTuan();
       taiBaoCao();
       taiCongNo();
       taiQuyTac();
@@ -2498,6 +2634,286 @@ button.dang-gui { opacity: .55; cursor: progress; }
         hienNutGhiMon(res);
         taiTabHienTai();
       }, function () { btn.disabled = false; });
+    }
+
+    /* ---- Ngân sách 4 ngăn: ví tuần, ngày lương, quỹ, Có nên mua?, báo cáo tuần ---- */
+    var VT_HIEN = null, QUY_CACHE = null, NM_LOAI = 'mua', BCT_TUAN = 'nay';
+    function soNhap(id) { return Math.round(Number(String(document.getElementById(id).value || '').replace(/[^\d]/g, '')) || 0); }
+    function hoiSoTien(cau, macDinh) {
+      var s = prompt(cau, String(macDinh));
+      if (s === null) return 0;
+      var n = Math.round(Number(String(s).replace(/[^\d]/g, '')) || 0);
+      if (!(n > 0)) hienLoi('Số tiền không hợp lệ');
+      return n;
+    }
+
+    function veViTuan(kq) {
+      var el = document.getElementById('tq-vt'), sap = document.getElementById('tq-vt-sap');
+      var v = kq.vi_tuan;
+      VT_HIEN = v || null;
+      el.classList.toggle('hidden', !v);
+      var sapToi = !v && kq.ap_dung_tu && kq.ap_dung_tu > (kq.hom_nay || '');
+      sap.classList.toggle('hidden', !sapToi);
+      if (sapToi) sap.textContent = '🗓 Ví tuần và 7 luật chạy từ ' + tenNgay(kq.ap_dung_tu) + ' (ngày lương).';
+      if (!v) return;
+      document.getElementById('tq-vt-ten').textContent = 'Ví tuần ' + v.tuan;
+      document.getElementById('tq-vt-ngay').textContent = ngayVN(v.tu) + '–' + ngayVN(v.den);
+      var con = document.getElementById('tq-vt-con');
+      con.className = 'vt-so' + (v.con < 0 ? ' am' : '');
+      con.innerHTML = '';
+      con.textContent = v.con >= 0 ? 'còn ' + tien(v.con) : 'vượt ' + tien(-v.con);
+      var tl = v.duoc_tieu > 0 ? v.da_tieu / v.duoc_tieu : (v.da_tieu > 0 ? 2 : 0);
+      var fill = document.getElementById('tq-vt-fill');
+      fill.style.width = Math.max(0, Math.min(100, Math.round(tl * 100))) + '%';
+      fill.className = 'progress-fill' + (tl > 1 ? ' over' : tl >= 0.8 ? ' warn' : '');
+      document.getElementById('tq-vt-tieu').textContent = 'Đã tiêu ' + tien(v.da_tieu) + ' / ' + tien(v.duoc_tieu);
+      document.getElementById('tq-vt-pt').textContent = Math.round(tl * 100) + '%';
+      // Dòng phạt: tuần này bị trừ vượt tuần trước, hoặc đang vượt thì tuần sau bị trừ.
+      var phat = [];
+      if (v.no_truoc > 0) phat.push('Tuần này đã trừ ' + tien(v.no_truoc) + ' vượt trước đó (gốc ' + tien(v.goc) + ')');
+      if (v.con < 0) phat.push(v.tuan_sau ? 'Tuần sau chỉ còn ' + tien(v.tuan_sau.duoc_tieu) + ' thay vì ' + tien(v.tuan_sau.goc) : 'Phần vượt trừ vào kỳ lương sau');
+      var elSau = document.getElementById('tq-vt-sau');
+      elSau.textContent = phat.join(' · ');
+      elSau.classList.toggle('hidden', !phat.length);
+      document.getElementById('tq-vt-nap').classList.toggle('hidden', !(v.nap_goi_y > 0));
+      if (v.nap_goi_y > 0) document.getElementById('tq-vt-nap-chu').textContent = 'Cần nạp ' + tien(v.nap_goi_y) + ' từ ACB vào Liobank';
+    }
+    function napViTuan() {
+      if (!VT_HIEN || !(VT_HIEN.nap_goi_y > 0)) return;
+      var soTien = hoiSoTien('Số tiền đã chuyển từ ACB vào Liobank:', VT_HIEN.nap_goi_y);
+      if (!soTien) return;
+      var t = 'Nạp ví tuần ' + VT_HIEN.tuan;
+      goiApi({ lenh: 'ghi', nguon: 'tay', loai: 'chuyen_noi_bo', tai_khoan: 'acb', tai_khoan_dich: 'liobank', so_tien: soTien,
+        cua_hang: t, ghi_chu: t + ' (' + ngayVN(VT_HIEN.tu) + '–' + ngayVN(VT_HIEN.den) + ')', kem_tom_tat: true },
+        function (res) { hienThongBaoNgan(res.thong_bao || 'Đã ghi'); taiTongQuan(); });
+    }
+
+    function taiQuy() {
+      goiApi({ lenh: 'quy' }, function (kq) { QUY_CACHE = kq; veNgayLuong(kq.ngay_luong); veQuy(kq); });
+    }
+    function veNgayLuong(nl) {
+      var el = document.getElementById('tq-nl');
+      var du = nl && nl.acb_du >= 50000 && nl.quy_nhan_du;
+      var hien = Boolean(nl) && (!nl.xong_het || du);
+      el.classList.toggle('hidden', !hien);
+      if (!hien) return;
+      var ds = document.getElementById('tq-nl-ds'); ds.innerHTML = '';
+      document.getElementById('tq-nl-dem').textContent = nl.buoc.filter(function (b) { return b.xong; }).length + '/' + nl.buoc.length;
+      nl.buoc.forEach(function (b, i) {
+        var d = document.createElement('div'); d.className = 'buoc' + (b.xong ? ' xong' : '');
+        var trai = document.createElement('div');
+        var ten = document.createElement('div'); ten.className = 'ten'; ten.textContent = (i + 1) + '. ' + b.ten + ': ' + tien(b.so_tien);
+        trai.appendChild(ten);
+        var phu = [b.da > 0 && !b.xong ? 'đã chuyển ' + tien(b.da) : '', b.ghi_chu].filter(Boolean).join(' · ');
+        if (phu) { var p = document.createElement('div'); p.className = 'phu'; p.textContent = phu; trai.appendChild(p); }
+        d.appendChild(trai);
+        if (b.xong) { var ok = document.createElement('span'); ok.className = 'dau'; ok.textContent = '✓'; d.appendChild(ok); }
+        else {
+          var nut = document.createElement('button'); nut.type = 'button'; nut.className = 'nut-nho'; nut.textContent = 'Đã chuyển';
+          nut.onclick = function () { chuyenBuoc(b.id, b.ten, b.so_tien - (b.da || 0)); };
+          d.appendChild(nut);
+        }
+        ds.appendChild(d);
+      });
+      if (du) {
+        var dd = document.createElement('div'); dd.className = 'buoc';
+        var t = document.createElement('div');
+        var t1 = document.createElement('div'); t1.className = 'ten'; t1.textContent = 'ACB dư ' + tien(nl.acb_du) + ' so với kế hoạch';
+        var t2 = document.createElement('div'); t2.className = 'phu'; t2.textContent = 'Tiền dư chuyển vào quỹ ngay (luật 1)';
+        t.appendChild(t1); t.appendChild(t2); dd.appendChild(t);
+        var n2 = document.createElement('button'); n2.type = 'button'; n2.className = 'nut-nho'; n2.textContent = 'Chuyển vào quỹ';
+        n2.onclick = function () { chuyenBuoc(nl.quy_nhan_du, 'quỹ nhận lương dư', nl.acb_du); };
+        dd.appendChild(n2); ds.appendChild(dd);
+      }
+      var acb = document.getElementById('tq-nl-acb');
+      acb.textContent = nl.acb_sau === null || nl.acb_sau === undefined ? '' :
+        'ACB sau khi chuyển còn ' + tien(nl.acb_sau) + ', cần giữ ' + tien(nl.acb_ke_hoach) + ' cho các tuần sau và khoản theo tháng'
+        + (nl.acb_du <= -50000 ? ' · thiếu ' + tien(-nl.acb_du) : '');
+    }
+    function chuyenBuoc(id, ten, goiY) {
+      var soTien = hoiSoTien('Số tiền đã chuyển từ ACB → ' + ten + ':', goiY);
+      if (!soTien) return;
+      goiApi({ lenh: 'chuyen_ngay_luong', buoc: id, so_tien: soTien, kem_tom_tat: true },
+        function (res) { hienThongBaoNgan(res.thong_bao || 'Đã ghi'); taiTongQuan(); });
+    }
+    function veQuy(kq) {
+      var ds = kq.quy || [];
+      var el = document.getElementById('tq-quy');
+      el.classList.toggle('hidden', !ds.length);
+      if (!ds.length) return;
+      document.getElementById('tq-quy-tong').textContent = tien(kq.tong || 0);
+      var hop = document.getElementById('tq-quy-ds'); hop.innerHTML = '';
+      ds.forEach(function (q) {
+        var d = document.createElement('div'); d.className = 'quy-dong';
+        var top = document.createElement('div'); top.className = 'budget-top';
+        var a = document.createElement('span'); a.textContent = q.ten;
+        var b = document.createElement('span'); b.textContent = tien(q.so_du) + (q.muc_tieu ? ' / ' + tien(q.muc_tieu) : '');
+        top.appendChild(a); top.appendChild(b); d.appendChild(top);
+        if (q.muc_tieu) {
+          var tr = document.createElement('div'); tr.className = 'progress-track';
+          var f = document.createElement('div'); f.className = 'progress-fill'; f.style.width = Math.round((q.ti_le || 0) * 100) + '%';
+          tr.appendChild(f); d.appendChild(tr);
+        }
+        var sub = document.createElement('div'); sub.className = 'sub-line'; sub.style.cssText = 'margin:0;font-size:13px';
+        sub.textContent = [
+          q.no_quy > 0 ? 'nợ quỹ ' + tien(q.no_quy) : '',
+          q.muc_tieu && q.con_thieu === 0 ? 'đã đủ mục tiêu' : (q.gop ? 'góp ' + tien(q.gop) + '/kỳ' : '') + (q.so_thang ? ', còn khoảng ' + (q.so_thang > 18 ? Math.round(q.so_thang / 12) + ' năm' : q.so_thang + ' tháng') : ''),
+          q.ten_tk + (q.quy_tieu ? ' (quỹ tiêu)' : '')
+        ].filter(Boolean).join(' · ');
+        d.appendChild(sub);
+        hop.appendChild(d);
+      });
+      var n = (kq.rut_chua_ly_do || []).length, nut = document.getElementById('tq-quy-lydo');
+      nut.classList.toggle('hidden', !n);
+      nut.textContent = '⚠ ' + n + ' khoản rút chưa có lý do';
+    }
+
+    function moRutQuy() {
+      var kq = QUY_CACHE;
+      if (!kq) { taiQuy(); return; }
+      var sel = document.getElementById('rq-quy'); sel.innerHTML = '';
+      (kq.quy || []).forEach(function (q) {
+        if (!q.co_tk) return;
+        var o = document.createElement('option'); o.value = q.id; o.textContent = 'Quỹ ' + q.ten + ' (còn ' + tien(q.so_du) + ')'; sel.appendChild(o);
+      });
+      ['rq-tien', 'rq-ly-do', 'rq-tra'].forEach(function (id) { document.getElementById(id).value = ''; });
+      document.getElementById('rq-khan-cap').checked = false;
+      suaRutKhanCap();
+      veRutChuaLyDo(kq.rut_chua_ly_do || []);
+      moSheet('sheet-rut-quy');
+    }
+    function suaRutKhanCap() {
+      document.getElementById('rq-tra-wrap').classList.toggle('hidden', document.getElementById('rq-khan-cap').checked);
+    }
+    function rutQuy() {
+      var soTien = soNhap('rq-tien'), lyDo = (document.getElementById('rq-ly-do').value || '').trim();
+      var kc = document.getElementById('rq-khan-cap').checked, tra = soNhap('rq-tra');
+      if (!(soTien > 0)) { hienLoi('Nhập số tiền rút'); return; }
+      if (lyDo.length < 4) { hienLoi('Ghi lý do rút quỹ (luật 3)'); return; }
+      if (!kc && !(tra > 0)) { hienLoi('Ghi số trả lại quỹ mỗi kỳ lương'); return; }
+      goiApi({ lenh: 'rut_quy', quy: document.getElementById('rq-quy').value, so_tien: soTien, den: document.getElementById('rq-den').value,
+        ly_do: lyDo, khan_cap: kc, tra_moi_ky: tra, kem_tom_tat: true }, function (res) {
+        hienThongBaoNgan(res.thong_bao || 'Đã rút');
+        dongSheet('sheet-rut-quy');
+        taiTongQuan();
+      });
+    }
+    function veRutChuaLyDo(ds) {
+      var hop = document.getElementById('rq-chua-ly-do'); hop.innerHTML = '';
+      document.getElementById('rq-moi-dau').classList.toggle('hidden', !ds.length);
+      if (!ds.length) return;
+      var dau = document.createElement('div'); dau.className = 'card-label'; dau.style.cssText = 'font-weight:700;color:var(--ink);margin-bottom:6px';
+      dau.textContent = 'Khoản đã ra khỏi quỹ, chưa có lý do'; hop.appendChild(dau);
+      ds.forEach(function (r) {
+        var w = document.createElement('div'); w.className = 'dong-cai-dat';
+        var t = document.createElement('div'); t.className = 'ten'; t.textContent = 'Quỹ ' + r.quy + ' −' + tien(r.so_tien) + ' · ' + ngayVN(r.ngay);
+        var p = document.createElement('div'); p.className = 'phu'; p.textContent = r.ten || r.ghi_chu || '';
+        var ly = document.createElement('input'); ly.type = 'text'; ly.placeholder = 'Lý do'; ly.style.cssText = 'width:100%;margin-top:8px';
+        var lb = document.createElement('label'); lb.className = 'check-row';
+        var kc = document.createElement('input'); kc.type = 'checkbox';
+        var sp = document.createElement('span'); sp.textContent = 'Khẩn cấp thật hoặc đúng mục đích quỹ';
+        lb.appendChild(kc); lb.appendChild(sp);
+        var row = document.createElement('div'); row.className = 'form-row';
+        var tra = document.createElement('input'); tra.type = 'number'; tra.inputMode = 'numeric'; tra.placeholder = 'Trả lại mỗi kỳ';
+        var nut = document.createElement('button'); nut.type = 'button'; nut.className = 'primary'; nut.textContent = 'Lưu';
+        kc.onchange = function () { tra.classList.toggle('hidden', kc.checked); };
+        nut.onclick = function () {
+          if ((ly.value || '').trim().length < 4) { hienLoi('Ghi lý do'); return; }
+          goiApi({ lenh: 'ly_do_quy', id: r.id, ly_do: ly.value.trim(), khan_cap: kc.checked, tra_moi_ky: Number(tra.value) || 0 }, function (res) {
+            hienThongBaoNgan(res.thong_bao || 'Đã lưu'); w.remove(); taiTongQuan();
+          });
+        };
+        row.appendChild(tra); row.appendChild(nut);
+        [t, p, ly, lb, row].forEach(function (x) { w.appendChild(x); });
+        hop.appendChild(w);
+      });
+    }
+
+    function moNenMua() {
+      ['nm-tien', 'nm-ten', 'nm-nguoi'].forEach(function (id) { document.getElementById(id).value = ''; });
+      document.getElementById('nm-hien').textContent = '0đ';
+      document.getElementById('nm-kq').classList.add('hidden');
+      chonLoaiNM(document.querySelector('#nm-loai .chip'));
+      veChoMua((QUY_CACHE && QUY_CACHE.cho_mua) || []);
+      moSheet('sheet-nen-mua');
+    }
+    function chonLoaiNM(nut) {
+      Array.prototype.forEach.call(document.querySelectorAll('#nm-loai .chip'), function (c) { c.classList.toggle('chon', c === nut); });
+      NM_LOAI = nut.getAttribute('data-loai');
+      document.getElementById('nm-nguoi-wrap').classList.toggle('hidden', NM_LOAI !== 'cho_vay' && NM_LOAI !== 'mua_ho');
+    }
+    function hoiNenMua() {
+      var soTien = soNhap('nm-tien');
+      if (!(soTien > 0)) { hienLoi('Nhập giá món'); return; }
+      goiApi({ lenh: 'nen_mua', so_tien: soTien, ten: (document.getElementById('nm-ten').value || '').trim(), loai: NM_LOAI,
+        nguoi: (document.getElementById('nm-nguoi').value || '').trim() }, function (res) {
+        var hop = document.getElementById('nm-kq'); hop.innerHTML = ''; hop.classList.remove('hidden');
+        var kl = document.createElement('div'); kl.className = 'kl ' + res.ket_luan; kl.textContent = res.tieu_de;
+        hop.appendChild(kl);
+        (res.ly_do || []).forEach(function (l) { var d = document.createElement('div'); d.textContent = '· ' + l; hop.appendChild(d); });
+        if (QUY_CACHE) QUY_CACHE.cho_mua = res.cho || [];
+        veChoMua(res.cho || []);
+      });
+    }
+    function veChoMua(ds) {
+      var hop = document.getElementById('nm-cho'); hop.innerHTML = '';
+      document.getElementById('nm-cho-dau').classList.toggle('hidden', !ds.length);
+      ds.forEach(function (x) {
+        var d = document.createElement('div'); d.className = 'nhac-no';
+        var t = document.createElement('div');
+        var a = document.createElement('div'); a.style.fontWeight = '600'; a.textContent = (x.ten || 'Món') + ' · ' + tien(x.so_tien);
+        var b = document.createElement('div'); b.className = 'sub-line'; b.style.cssText = 'margin:0;font-size:13px';
+        b.textContent = x.du ? 'Đã đủ 24 giờ: còn muốn mua thì bấm Hỏi lại' : 'Đủ 24 giờ lúc ' + x.du_luc;
+        t.appendChild(a); t.appendChild(b); d.appendChild(t);
+        var nut = document.createElement('button'); nut.type = 'button'; nut.className = 'nut-nho'; nut.textContent = 'Bỏ';
+        nut.onclick = function () { goiApi({ lenh: 'bo_cho_mua', hang: x.hang }, function (res) { hienThongBaoNgan(res.thong_bao || 'Đã bỏ'); d.remove(); }); };
+        d.appendChild(nut); hop.appendChild(d);
+      });
+    }
+
+    function taiBaoCaoTuan(tuan) {
+      if (tuan) BCT_TUAN = tuan;
+      document.getElementById('bct-nay').classList.toggle('chon', BCT_TUAN === 'nay');
+      document.getElementById('bct-truoc').classList.toggle('chon', BCT_TUAN === 'truoc');
+      goiApi({ lenh: 'bao_cao_tuan', tuan: BCT_TUAN }, veBaoCaoTuan);
+    }
+    function veBaoCaoTuan(kq) {
+      var dau = document.getElementById('bct-dau'), diem = document.getElementById('bct-diem'), ds = document.getElementById('bct-luat');
+      diem.innerHTML = ''; ds.innerHTML = '';
+      dau.textContent = kq.chua_ap_dung ? kq.thong_bao : 'Tuần ' + kq.tuan + ' · ' + ngayVN(kq.tu) + '–' + ngayVN(kq.den) + (kq.xong_tuan ? '' : ' (tuần chưa hết)');
+      if (!kq.chua_ap_dung) {
+        [['Giữ luật', kq.diem + '/' + kq.tong_luat, kq.diem === kq.tong_luat ? 'thu' : 'chi'], ['Chuỗi tuần', '🔥 ' + kq.chuoi, 'thu'],
+          ['Ví tuần', tien(kq.vi.da_tieu), kq.vi.con >= 0 ? 'thu' : 'chi']].forEach(function (x) {
+          var k = document.createElement('div'); k.className = 'kpi';
+          var n = document.createElement('div'); n.className = 'nhan'; n.textContent = x[0];
+          var v = document.createElement('div'); v.className = 'so ' + x[2]; v.textContent = x[1];
+          k.appendChild(n); k.appendChild(v); diem.appendChild(k);
+        });
+        (kq.luat || []).forEach(function (l) {
+          var d = document.createElement('div'); d.className = 'luat';
+          var a = document.createElement('div'); a.className = 'dau'; a.textContent = l.dat === true ? '✅' : l.dat === false ? '❌' : '—';
+          var b = document.createElement('div');
+          var b1 = document.createElement('div'); b1.style.fontWeight = '600'; b1.textContent = l.so + '. ' + l.ten;
+          var b2 = document.createElement('div'); b2.className = 'phu'; b2.textContent = l.chi_tiet;
+          b.appendChild(b1); b.appendChild(b2); d.appendChild(a); d.appendChild(b); ds.appendChild(d);
+        });
+      }
+      document.getElementById('bct-them').textContent = String(kq.thong_bao || '').split('\n').filter(function (x) { return x.indexOf('💰') === 0; }).join('\n');
+      var no = kq.nhac_no || [], hop = document.getElementById('bct-no'); hop.innerHTML = '';
+      document.getElementById('bct-no-dau').textContent = no.length ? 'Nhắc nợ: ' + no.length + ' người, ' + tien(kq.cho_vay_mo || 0) : '';
+      no.forEach(function (n) {
+        var d = document.createElement('div'); d.className = 'nhac-no';
+        var t = document.createElement('div'); t.textContent = n.nguoi + ' · ' + tien(n.so_tien);
+        var nut = document.createElement('button'); nut.type = 'button'; nut.className = 'nut-nho'; nut.textContent = 'Gửi tin nhắc';
+        nut.onclick = function () { guiNhacNo(n.tin); };
+        d.appendChild(t); d.appendChild(nut); hop.appendChild(d);
+      });
+    }
+    function guiNhacNo(tin) {
+      if (navigator.share) { navigator.share({ text: tin }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(tin).then(function () { hienThongBaoNgan('Đã chép tin nhắn, dán vào Zalo hoặc Messenger'); }, function () { prompt('Chép tin nhắn:', tin); });
+      } else prompt('Chép tin nhắn:', tin);
     }
 
     (function () {
